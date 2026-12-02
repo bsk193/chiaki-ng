@@ -61,6 +61,8 @@ CHIAKI_EXPORT void chiaki_video_receiver_init(ChiakiVideoReceiver *video_receive
 	video_receiver->waiting_for_idr = false;
 	video_receiver->idr_request_last_ms = 0;
 	chiaki_mutex_init(&video_receiver->frames_lost_mutex, false);
+	video_receiver->fps_window_start_ms = 0;
+	video_receiver->fps_window_frames = 0;
 }
 
 CHIAKI_EXPORT void chiaki_video_receiver_fini(ChiakiVideoReceiver *video_receiver)
@@ -219,8 +221,27 @@ CHIAKI_EXPORT void chiaki_video_receiver_av_packet(ChiakiVideoReceiver *video_re
 	}
 }
 
+static void video_receiver_count_frame(ChiakiVideoReceiver *video_receiver)
+{
+	// Log the rate frames actually arrive at, to confirm what the console really streams
+	// (the requested maxFps can be accepted but not honoured).
+	uint64_t now_ms = chiaki_time_now_monotonic_ms();
+	if(!video_receiver->fps_window_start_ms)
+		video_receiver->fps_window_start_ms = now_ms;
+	video_receiver->fps_window_frames++;
+	uint64_t elapsed_ms = now_ms - video_receiver->fps_window_start_ms;
+	if(elapsed_ms >= 5000)
+	{
+		CHIAKI_LOGI(video_receiver->log, "Video received %.1f frames/s over the last %.1f s",
+			video_receiver->fps_window_frames * 1000.0 / elapsed_ms, elapsed_ms / 1000.0);
+		video_receiver->fps_window_start_ms = now_ms;
+		video_receiver->fps_window_frames = 0;
+	}
+}
+
 static ChiakiErrorCode chiaki_video_receiver_flush_frame(ChiakiVideoReceiver *video_receiver)
 {
+	video_receiver_count_frame(video_receiver);
 	uint8_t *frame;
 	size_t frame_size;
 	ChiakiFrameProcessorFlushResult flush_result = chiaki_frame_processor_flush(&video_receiver->frame_processor, &frame, &frame_size);
