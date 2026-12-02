@@ -1021,6 +1021,9 @@ static ChiakiErrorCode stream_connection_send_big(ChiakiStreamConnection *stream
 	}
 	launch_spec_json_size += 1; // we also want the trailing 0
 
+	CHIAKI_LOGI(stream_connection->log, "LaunchSpec requesting %ux%u @ %u fps, %u kbps, codec %s",
+			launch_spec.width, launch_spec.height, launch_spec.max_fps, launch_spec.bw_kbps_sent,
+			chiaki_codec_name(launch_spec.codec));
 	CHIAKI_LOGV(stream_connection->log, "LaunchSpec: %s", launch_spec_buf.json);
 
 	uint8_t launch_spec_json_enc[LAUNCH_SPEC_JSON_BUF_SIZE];
